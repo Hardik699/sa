@@ -136,6 +136,9 @@ export default function RMDetail() {
             fetchPriceLogs(id),
             fetchVendorsData(id),
             fetchRecipesUsingRM(id),
+            fetchCategoriesData(),
+            fetchSubCategoriesData(),
+            fetchUnitsData(),
           ]);
         } else {
           navigate("/raw-materials");
@@ -146,6 +149,42 @@ export default function RMDetail() {
       navigate("/raw-materials");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchCategoriesData = async () => {
+    try {
+      const response = await fetch("/api/categories");
+      const data = await response.json();
+      if (data.success && Array.isArray(data.data)) {
+        setCategories(data.data);
+      }
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+    }
+  };
+
+  const fetchSubCategoriesData = async () => {
+    try {
+      const response = await fetch("/api/subcategories");
+      const data = await response.json();
+      if (data.success && Array.isArray(data.data)) {
+        setSubCategories(data.data);
+      }
+    } catch (error) {
+      console.error("Error fetching subcategories:", error);
+    }
+  };
+
+  const fetchUnitsData = async () => {
+    try {
+      const response = await fetch("/api/units");
+      const data = await response.json();
+      if (data.success && Array.isArray(data.data)) {
+        setUnits(data.data);
+      }
+    } catch (error) {
+      console.error("Error fetching units:", error);
     }
   };
 
