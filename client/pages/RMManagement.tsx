@@ -753,17 +753,66 @@ export default function RMManagement() {
     <Layout title="RM Management">
       <>
         <div className="space-y-6">
-          {/* Action Buttons */}
-          <div className="flex items-center gap-2 w-full">
-            <button
-              onClick={() => setShowAddRMForm(true)}
-              className="btn btn-primary whitespace-nowrap flex items-center gap-2"
-              style={{ boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)" }}
-            >
-              <Plus className="w-5 h-5" />
-              <span>Add Raw Material</span>
-            </button>
-            <div className="flex items-center gap-2 ml-2">
+          {/* Top Action Bar */}
+          <div className="flex items-center justify-between gap-4 w-full">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              RM Management
+            </h2>
+            <div className="flex items-center gap-3 flex-wrap justify-end">
+              <button
+                onClick={() => setShowAddRMForm(true)}
+                className="btn btn-primary whitespace-nowrap flex items-center gap-2"
+                style={{ boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)" }}
+              >
+                <Plus className="w-5 h-5" />
+                <span>Add Raw Material</span>
+              </button>
+
+              <button
+                onClick={async () => {
+                  try {
+                    const res = await fetch("/api/raw-materials/export");
+                    if (!res.ok) throw new Error("Export failed");
+                    const blob = await res.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = "raw-materials-export.csv";
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                  } catch (err) {
+                    console.error(err);
+                    setMessageType("error");
+                    setMessage("Failed to download export");
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-medium text-sm"
+              >
+                ⬇ Download CSV
+              </button>
+
+              <button
+                onClick={() => {
+                  const input = document.getElementById(
+                    "rm-upload-input"
+                  ) as HTMLInputElement;
+                  input?.click();
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-medium text-sm"
+              >
+                ⬆ Upload CSV
+              </button>
+
+              <a
+                href="/demo-rm-create.csv"
+                download
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-medium text-sm"
+              >
+                ⬇ Demo CSV
+              </a>
+
               <input
                 ref={useRef<HTMLInputElement | null>(null)}
                 type="file"
@@ -772,42 +821,6 @@ export default function RMManagement() {
                 id="rm-upload-input"
               />
             </div>
-          </div>
-
-          {/* Upload / Download Toolbar */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <button
-              onClick={async () => {
-                try {
-                  const res = await fetch("/api/raw-materials/export");
-                  if (!res.ok) throw new Error("Export failed");
-                  const blob = await res.blob();
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = "raw-materials-export.csv";
-                  document.body.appendChild(a);
-                  a.click();
-                  a.remove();
-                  URL.revokeObjectURL(url);
-                } catch (err) {
-                  console.error(err);
-                  setMessageType("error");
-                  setMessage("Failed to download export");
-                }
-              }}
-              className="inline-flex items-center gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
-            >
-              ⬇ Download CSV
-            </button>
-
-            <a
-              href="/demo-rm-create.csv"
-              download
-              className="inline-flex items-center gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
-            >
-              ⬇ Demo CSV
-            </a>
           </div>
         </div>
         {/* Message Alert */}
