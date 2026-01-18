@@ -4,6 +4,7 @@ interface LayoutProps {
   children: React.ReactNode;
   title?: string;
   hideHeader?: boolean;
+  headerActions?: React.ReactNode;
 }
 
 export function Layout({ children, title, hideHeader }: LayoutProps) {
