@@ -9,6 +9,8 @@ import {
   ChefHat,
   ChevronUp,
   ChevronDown,
+  Edit2,
+  Trash2,
 } from "lucide-react";
 
 interface RawMaterial {
