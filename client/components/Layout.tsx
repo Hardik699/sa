@@ -7,7 +7,12 @@ interface LayoutProps {
   headerActions?: React.ReactNode;
 }
 
-export function Layout({ children, title, hideHeader, headerActions }: LayoutProps) {
+export function Layout({
+  children,
+  title,
+  hideHeader,
+  headerActions,
+}: LayoutProps) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
       {/* Sidebar */}
@@ -24,9 +29,7 @@ export function Layout({ children, title, hideHeader, headerActions }: LayoutPro
                 </h3>
               )}
               {headerActions && (
-                <div className="flex items-center gap-2">
-                  {headerActions}
-                </div>
+                <div className="flex items-center gap-2">{headerActions}</div>
               )}
             </div>
           </div>

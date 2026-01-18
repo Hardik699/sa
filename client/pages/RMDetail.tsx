@@ -90,8 +90,11 @@ export default function RMDetail() {
   const [recipes, setRecipes] = useState<RecipeWithItems[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabType>("overview");
-  const [selectedVendor, setSelectedVendor] = useState<VendorWithLastPurchase | null>(null);
-  const [vendorPurchaseHistory, setVendorPurchaseHistory] = useState<VendorPrice[]>([]);
+  const [selectedVendor, setSelectedVendor] =
+    useState<VendorWithLastPurchase | null>(null);
+  const [vendorPurchaseHistory, setVendorPurchaseHistory] = useState<
+    VendorPrice[]
+  >([]);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [showEditForm, setShowEditForm] = useState(false);
   const [editFormData, setEditFormData] = useState({
@@ -102,7 +105,9 @@ export default function RMDetail() {
     hsnCode: "",
   });
   const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState<"success" | "error">("success");
+  const [messageType, setMessageType] = useState<"success" | "error">(
+    "success",
+  );
   const [categories, setCategories] = useState<any[]>([]);
   const [subCategories, setSubCategories] = useState<any[]>([]);
   const [units, setUnits] = useState<any[]>([]);
@@ -233,7 +238,7 @@ export default function RMDetail() {
           if (!uniqueVendors.has(price.vendorId)) {
             // Find vendor details from vendorsList
             const vendorDetails = vendorsList.find(
-              (v) => v._id === price.vendorId
+              (v) => v._id === price.vendorId,
             );
             if (vendorDetails) {
               uniqueVendors.set(price.vendorId, {
@@ -251,7 +256,7 @@ export default function RMDetail() {
               .sort(
                 (a, b) =>
                   new Date(b.addedDate).getTime() -
-                  new Date(a.addedDate).getTime()
+                  new Date(a.addedDate).getTime(),
               )[0];
 
             return {
@@ -259,7 +264,7 @@ export default function RMDetail() {
               lastPrice: lastPrice?.price,
               lastPurchaseDate: lastPrice?.addedDate,
             };
-          }
+          },
         );
 
         setVendors(vendorsWithPrices);
@@ -287,7 +292,7 @@ export default function RMDetail() {
 
             if (itemsData.success && Array.isArray(itemsData.data)) {
               const rmItem = itemsData.data.find(
-                (item: any) => item.rawMaterialId === rmId
+                (item: any) => item.rawMaterialId === rmId,
               );
               if (rmItem) {
                 recipesWithRM.push({
@@ -302,7 +307,10 @@ export default function RMDetail() {
               }
             }
           } catch (error) {
-            console.error(`Error fetching items for recipe ${recipe._id}:`, error);
+            console.error(
+              `Error fetching items for recipe ${recipe._id}:`,
+              error,
+            );
           }
         }
 
@@ -319,8 +327,8 @@ export default function RMDetail() {
     setVendorPurchaseHistory(
       history.sort(
         (a, b) =>
-          new Date(b.addedDate).getTime() - new Date(a.addedDate).getTime()
-      )
+          new Date(b.addedDate).getTime() - new Date(a.addedDate).getTime(),
+      ),
     );
   };
 
@@ -376,7 +384,7 @@ export default function RMDetail() {
     if (!id || !rawMaterial) return;
 
     const confirmed = window.confirm(
-      `Delete "${rawMaterial.name}"? This action cannot be undone.`
+      `Delete "${rawMaterial.name}"? This action cannot be undone.`,
     );
     if (!confirmed) return;
 
@@ -479,7 +487,10 @@ export default function RMDetail() {
                 {selectedVendor.name}
               </h1>
               <p className="text-slate-500 dark:text-slate-400 mt-1">
-                Contact: <span className="font-semibold">{selectedVendor.mobileNumber}</span>
+                Contact:{" "}
+                <span className="font-semibold">
+                  {selectedVendor.mobileNumber}
+                </span>
               </p>
             </div>
           </div>

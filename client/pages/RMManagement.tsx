@@ -113,7 +113,9 @@ export default function RMManagement() {
   });
   const [editingRMId, setEditingRMId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState<"success" | "error">("success");
+  const [messageType, setMessageType] = useState<"success" | "error">(
+    "success",
+  );
   const [uploadLoading, setUploadLoading] = useState(false);
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
@@ -194,9 +196,7 @@ export default function RMManagement() {
 
   const getFilteredSubCategories = () => {
     if (!filterCategoryId) return subCategories;
-    return subCategories.filter(
-      (sc) => sc.categoryId === filterCategoryId
-    );
+    return subCategories.filter((sc) => sc.categoryId === filterCategoryId);
   };
 
   const getSelectedCategorySubCategories = () => {
@@ -212,9 +212,7 @@ export default function RMManagement() {
         !filterCategoryId || rm.categoryId === filterCategoryId;
       const matchesSubCategory =
         !filterSubCategoryId || rm.subCategoryId === filterSubCategoryId;
-      const matchesVendor =
-        !filterVendorId ||
-        false;
+      const matchesVendor = !filterVendorId || false;
       return matchesCategory && matchesSubCategory && matchesVendor;
     });
   };
@@ -682,14 +680,18 @@ export default function RMManagement() {
                       key={rm._id}
                       className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
                     >
-                      <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white cursor-pointer hover:text-teal-600 dark:hover:text-teal-400"
-                          onClick={() => navigate(`/raw-materials/${rm._id}`)}>
+                      <td
+                        className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white cursor-pointer hover:text-teal-600 dark:hover:text-teal-400"
+                        onClick={() => navigate(`/raw-materials/${rm._id}`)}
+                      >
                         <span className="inline-flex items-center justify-center w-8 h-8 rounded-md bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 text-xs font-semibold">
                           {rm.code.replace("RM", "")}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white cursor-pointer hover:text-teal-600 dark:hover:text-teal-400"
-                          onClick={() => navigate(`/raw-materials/${rm._id}`)}>
+                      <td
+                        className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white cursor-pointer hover:text-teal-600 dark:hover:text-teal-400"
+                        onClick={() => navigate(`/raw-materials/${rm._id}`)}
+                      >
                         {rm.name}
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
