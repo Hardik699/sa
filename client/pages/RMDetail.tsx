@@ -172,25 +172,43 @@ export default function RMDetail() {
         const vendorsList = vendorsData.data as Vendor[];
         const pricesList = pricesData.data as VendorPrice[];
 
-        // Get unique vendors and their latest prices
+        // Get unique vendors from pricesList only (show only vendors with actual purchases)
         const uniqueVendors = new Map<string, VendorWithLastPurchase>();
 
-        vendorsList.forEach((vendor) => {
-          const lastPrice = pricesList
-            .filter((p) => p.vendorId === vendor._id)
-            .sort(
-              (a, b) =>
-                new Date(b.addedDate).getTime() - new Date(a.addedDate).getTime()
-            )[0];
-
-          uniqueVendors.set(vendor._id, {
-            ...vendor,
-            lastPrice: lastPrice?.price,
-            lastPurchaseDate: lastPrice?.addedDate,
-          });
+        pricesList.forEach((price) => {
+          if (!uniqueVendors.has(price.vendorId)) {
+            // Find vendor details from vendorsList
+            const vendorDetails = vendorsList.find(
+              (v) => v._id === price.vendorId
+            );
+            if (vendorDetails) {
+              uniqueVendors.set(price.vendorId, {
+                ...vendorDetails,
+              });
+            }
+          }
         });
 
-        setVendors(Array.from(uniqueVendors.values()));
+        // Now populate last prices for each vendor
+        const vendorsWithPrices = Array.from(uniqueVendors.values()).map(
+          (vendor) => {
+            const lastPrice = pricesList
+              .filter((p) => p.vendorId === vendor._id)
+              .sort(
+                (a, b) =>
+                  new Date(b.addedDate).getTime() -
+                  new Date(a.addedDate).getTime()
+              )[0];
+
+            return {
+              ...vendor,
+              lastPrice: lastPrice?.price,
+              lastPurchaseDate: lastPrice?.addedDate,
+            };
+          }
+        );
+
+        setVendors(vendorsWithPrices);
       }
     } catch (error) {
       console.error("Error fetching vendors:", error);
