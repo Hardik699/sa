@@ -763,73 +763,86 @@ export default function RMManagement() {
       <>
         <div className="space-y-6">
           {/* Top Action Bar */}
-          <div className="flex items-center justify-between gap-4 w-full">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              RM Management
-            </h2>
-            <div className="flex items-center gap-3 flex-wrap justify-end">
-              <button
-                onClick={() => setShowAddRMForm(true)}
-                className="btn btn-primary whitespace-nowrap flex items-center gap-2"
-                style={{ boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)" }}
-              >
-                <Plus className="w-5 h-5" />
-                <span>Add Raw Material</span>
-              </button>
+          <div className="flex items-center gap-3 w-full">
+            <button
+              onClick={() => setShowAddRMForm(true)}
+              className="btn btn-primary whitespace-nowrap flex items-center gap-2"
+              style={{ boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)" }}
+            >
+              <Plus className="w-5 h-5" />
+              <span>Add Raw Material</span>
+            </button>
 
-              <button
-                onClick={async () => {
-                  try {
-                    const res = await fetch("/api/raw-materials/export");
-                    if (!res.ok) throw new Error("Export failed");
-                    const blob = await res.blob();
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = "raw-materials-export.csv";
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    URL.revokeObjectURL(url);
-                  } catch (err) {
-                    console.error(err);
-                    setMessageType("error");
-                    setMessage("Failed to download export");
-                  }
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-medium text-sm"
-              >
-                ⬇ Download CSV
-              </button>
+            {/* CSV Options Dropdown Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
+                  title="CSV Options"
+                >
+                  <MoreVertical className="w-5 h-5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48">
+                <DropdownMenuItem
+                  onClick={async () => {
+                    try {
+                      const res = await fetch("/api/raw-materials/export");
+                      if (!res.ok) throw new Error("Export failed");
+                      const blob = await res.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "raw-materials-export.csv";
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(url);
+                    } catch (err) {
+                      console.error(err);
+                      setMessageType("error");
+                      setMessage("Failed to download export");
+                    }
+                  }}
+                  className="cursor-pointer flex items-center gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download CSV</span>
+                </DropdownMenuItem>
 
-              <button
-                onClick={() => {
-                  const input = document.getElementById(
-                    "rm-upload-input"
-                  ) as HTMLInputElement;
-                  input?.click();
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-medium text-sm"
-              >
-                ⬆ Upload CSV
-              </button>
+                <DropdownMenuItem
+                  onClick={() => {
+                    const input = document.getElementById(
+                      "rm-upload-input"
+                    ) as HTMLInputElement;
+                    input?.click();
+                  }}
+                  className="cursor-pointer flex items-center gap-2"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>Upload CSV</span>
+                </DropdownMenuItem>
 
-              <a
-                href="/demo-rm-create.csv"
-                download
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-medium text-sm"
-              >
-                ⬇ Demo CSV
-              </a>
+                <DropdownMenuItem asChild>
+                  <a
+                    href="/demo-rm-create.csv"
+                    download
+                    className="cursor-pointer flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Demo CSV</span>
+                  </a>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-              <input
-                ref={useRef<HTMLInputElement | null>(null)}
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                id="rm-upload-input"
-              />
-            </div>
+            <input
+              ref={useRef<HTMLInputElement | null>(null)}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              id="rm-upload-input"
+            />
           </div>
         </div>
         {/* Message Alert */}
