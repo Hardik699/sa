@@ -93,6 +93,19 @@ export default function RMDetail() {
   const [selectedVendor, setSelectedVendor] = useState<VendorWithLastPurchase | null>(null);
   const [vendorPurchaseHistory, setVendorPurchaseHistory] = useState<VendorPrice[]>([]);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [editFormData, setEditFormData] = useState({
+    name: "",
+    categoryId: "",
+    subCategoryId: "",
+    unitId: "",
+    hsnCode: "",
+  });
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState<"success" | "error">("success");
+  const [categories, setCategories] = useState<any[]>([]);
+  const [subCategories, setSubCategories] = useState<any[]>([]);
+  const [units, setUnits] = useState<any[]>([]);
 
   useEffect(() => {
     const token = localStorage.getItem("auth_token");
