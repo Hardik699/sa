@@ -9,8 +9,17 @@ import {
   X,
   Eye,
   History,
+  MoreVertical,
+  Download,
+  Upload,
 } from "lucide-react";
 import { Layout } from "@/components/Layout";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface Category {
   _id: string;
