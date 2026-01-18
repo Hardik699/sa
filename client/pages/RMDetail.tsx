@@ -1,7 +1,15 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Layout } from "@/components/Layout";
-import { ArrowLeft, Edit2, Trash2, Plus, Eye, History } from "lucide-react";
+import {
+  ArrowLeft,
+  Phone,
+  Eye,
+  History,
+  ChefHat,
+  ChevronUp,
+  ChevronDown,
+} from "lucide-react";
 
 interface RawMaterial {
   _id: string;
@@ -18,6 +26,15 @@ interface RawMaterial {
   lastAddedPrice?: number;
   lastVendorName?: string;
   lastPriceDate?: string;
+}
+
+interface Vendor {
+  _id: string;
+  name: string;
+  personName: string;
+  mobileNumber: string;
+  email?: string;
+  location: string;
 }
 
 interface VendorPrice {
@@ -44,14 +61,36 @@ interface PriceLog {
   changedBy: string;
 }
 
+interface RecipeWithItems {
+  _id: string;
+  code: string;
+  name: string;
+  unitName: string;
+  updatedAt: string;
+  rawMaterialQuantity?: number;
+  rawMaterialUnit?: string;
+}
+
+interface VendorWithLastPurchase extends Vendor {
+  lastPrice?: number;
+  lastPurchaseDate?: string;
+}
+
+type TabType = "overview" | "vendor" | "recipe" | "price-history";
+
 export default function RMDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
   const [rawMaterial, setRawMaterial] = useState<RawMaterial | null>(null);
+  const [vendors, setVendors] = useState<VendorWithLastPurchase[]>([]);
   const [vendorPrices, setVendorPrices] = useState<VendorPrice[]>([]);
   const [priceLogs, setPriceLogs] = useState<PriceLog[]>([]);
+  const [recipes, setRecipes] = useState<RecipeWithItems[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showPriceLogsTab, setShowPriceLogsTab] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabType>("overview");
+  const [selectedVendor, setSelectedVendor] = useState<VendorWithLastPurchase | null>(null);
+  const [vendorPurchaseHistory, setVendorPurchaseHistory] = useState<VendorPrice[]>([]);
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   useEffect(() => {
     const token = localStorage.getItem("auth_token");
@@ -61,23 +100,28 @@ export default function RMDetail() {
     }
 
     if (id) {
-      fetchRawMaterialDetail();
+      fetchAllData();
     }
   }, [id, navigate]);
 
-  const fetchRawMaterialDetail = async () => {
+  const fetchAllData = async () => {
     if (!id) return;
 
     try {
       setLoading(true);
-      const response = await fetch(`/api/raw-materials`);
+      const response = await fetch("/api/raw-materials");
       const data = await response.json();
 
       if (data.success && Array.isArray(data.data)) {
         const rm = data.data.find((m: RawMaterial) => m._id === id);
         if (rm) {
           setRawMaterial(rm);
-          await Promise.all([fetchVendorPrices(id), fetchPriceLogs(id)]);
+          await Promise.all([
+            fetchVendorPrices(id),
+            fetchPriceLogs(id),
+            fetchVendorsData(id),
+            fetchRecipesUsingRM(id),
+          ]);
         } else {
           navigate("/raw-materials");
         }
@@ -112,6 +156,100 @@ export default function RMDetail() {
     } catch (error) {
       console.error("Error fetching price logs:", error);
     }
+  };
+
+  const fetchVendorsData = async (rmId: string) => {
+    try {
+      const [vendorsRes, pricesRes] = await Promise.all([
+        fetch("/api/vendors"),
+        fetch(`/api/raw-materials/${rmId}/vendor-prices`),
+      ]);
+
+      const vendorsData = await vendorsRes.json();
+      const pricesData = await pricesRes.json();
+
+      if (vendorsData.success && Array.isArray(vendorsData.data)) {
+        const vendorsList = vendorsData.data as Vendor[];
+        const pricesList = pricesData.data as VendorPrice[];
+
+        // Get unique vendors and their latest prices
+        const uniqueVendors = new Map<string, VendorWithLastPurchase>();
+
+        vendorsList.forEach((vendor) => {
+          const lastPrice = pricesList
+            .filter((p) => p.vendorId === vendor._id)
+            .sort(
+              (a, b) =>
+                new Date(b.addedDate).getTime() - new Date(a.addedDate).getTime()
+            )[0];
+
+          uniqueVendors.set(vendor._id, {
+            ...vendor,
+            lastPrice: lastPrice?.price,
+            lastPurchaseDate: lastPrice?.addedDate,
+          });
+        });
+
+        setVendors(Array.from(uniqueVendors.values()));
+      }
+    } catch (error) {
+      console.error("Error fetching vendors:", error);
+    }
+  };
+
+  const fetchRecipesUsingRM = async (rmId: string) => {
+    try {
+      const response = await fetch("/api/recipes");
+      const data = await response.json();
+
+      if (data.success && Array.isArray(data.data)) {
+        const allRecipes = data.data;
+
+        // Find recipes that use this raw material
+        const recipesWithRM: RecipeWithItems[] = [];
+
+        for (const recipe of allRecipes) {
+          try {
+            const itemsRes = await fetch(`/api/recipes/${recipe._id}/items`);
+            const itemsData = await itemsRes.json();
+
+            if (itemsData.success && Array.isArray(itemsData.data)) {
+              const rmItem = itemsData.data.find(
+                (item: any) => item.rawMaterialId === rmId
+              );
+              if (rmItem) {
+                recipesWithRM.push({
+                  _id: recipe._id,
+                  code: recipe.code,
+                  name: recipe.name,
+                  unitName: recipe.unitName,
+                  updatedAt: recipe.updatedAt,
+                  rawMaterialQuantity: rmItem.quantity,
+                  rawMaterialUnit: rmItem.unitName,
+                });
+              }
+            }
+          } catch (error) {
+            console.error(`Error fetching items for recipe ${recipe._id}:`, error);
+          }
+        }
+
+        setRecipes(recipesWithRM);
+      }
+    } catch (error) {
+      console.error("Error fetching recipes:", error);
+    }
+  };
+
+  const handleVendorClick = (vendor: VendorWithLastPurchase) => {
+    setSelectedVendor(vendor);
+    const history = vendorPrices.filter((p) => p.vendorId === vendor._id);
+    setVendorPurchaseHistory(
+      history.sort(
+        (a, b) =>
+          new Date(b.addedDate).getTime() - new Date(a.addedDate).getTime()
+      )
+    );
   };
 
   const formatDate = (dateString: string) => {
@@ -172,6 +310,155 @@ export default function RMDetail() {
     );
   }
 
+  if (selectedVendor) {
+    return (
+      <Layout title={`${selectedVendor.name} - Purchase History`}>
+        <div className="space-y-6">
+          {/* Header */}
+          <div className="flex items-center gap-4 mb-6">
+            <button
+              onClick={() => setSelectedVendor(null)}
+              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+              title="Back to vendor list"
+            >
+              <ArrowLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+            </button>
+            <div>
+              <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
+                {selectedVendor.name}
+              </h1>
+              <p className="text-slate-500 dark:text-slate-400 mt-1">
+                Contact: <span className="font-semibold">{selectedVendor.mobileNumber}</span>
+              </p>
+            </div>
+          </div>
+
+          {/* Vendor Info Card */}
+          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200/50 dark:border-slate-700/50 p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                  Person Name
+                </label>
+                <p className="text-sm text-slate-900 dark:text-white font-medium">
+                  {selectedVendor.personName}
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                  Mobile Number
+                </label>
+                <p className="text-sm text-slate-900 dark:text-white font-medium flex items-center gap-2">
+                  <Phone className="w-4 h-4" />
+                  {selectedVendor.mobileNumber}
+                </p>
+              </div>
+              {selectedVendor.email && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                    Email
+                  </label>
+                  <p className="text-sm text-slate-900 dark:text-white font-medium">
+                    {selectedVendor.email}
+                  </p>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                  Location
+                </label>
+                <p className="text-sm text-slate-900 dark:text-white font-medium">
+                  {selectedVendor.location}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Purchase History Table */}
+          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200/50 dark:border-slate-700/50 overflow-hidden">
+            <div className="border-b border-slate-200 dark:border-slate-700 p-6 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                Purchase History - {rawMaterial.name}
+              </h2>
+              <button
+                onClick={() =>
+                  setSortOrder(sortOrder === "desc" ? "asc" : "desc")
+                }
+                className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors"
+              >
+                {sortOrder === "desc" ? (
+                  <>
+                    <ChevronDown className="w-4 h-4" />
+                    New to Old
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp className="w-4 h-4" />
+                    Old to New
+                  </>
+                )}
+              </button>
+            </div>
+
+            {vendorPurchaseHistory.length === 0 ? (
+              <div className="text-center py-12 text-slate-500 dark:text-slate-400 p-6">
+                <p>No purchase history for this vendor</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[700px]">
+                  <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                        Purchase Date
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                        Quantity
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                        Price
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                        Total Amount
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                    {(sortOrder === "desc"
+                      ? vendorPurchaseHistory
+                      : [...vendorPurchaseHistory].reverse()
+                    ).map((purchase) => {
+                      const totalAmount = purchase.quantity * purchase.price;
+                      return (
+                        <tr
+                          key={purchase._id}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
+                        >
+                          <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                            {formatDate(purchase.addedDate)}
+                          </td>
+                          <td className="px-6 py-4 text-sm text-slate-900 dark:text-white">
+                            {purchase.quantity} {formatUnit(purchase.unitName)}
+                          </td>
+                          <td className="px-6 py-4 text-sm font-semibold text-teal-600 dark:text-teal-400">
+                            ₹{purchase.price.toFixed(2)}
+                          </td>
+                          <td className="px-6 py-4 text-sm font-semibold text-slate-900 dark:text-white">
+                            ₹{totalAmount.toFixed(2)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout title={`${rawMaterial.code} - ${rawMaterial.name}`}>
       <div className="space-y-6">
@@ -194,93 +481,47 @@ export default function RMDetail() {
           </div>
         </div>
 
-        {/* Material Info Card */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200/50 dark:border-slate-700/50 p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
-                Category
-              </label>
-              <p className="text-sm text-slate-900 dark:text-white font-medium">
-                {rawMaterial.categoryName}
-              </p>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
-                Sub Category
-              </label>
-              <p className="text-sm text-slate-900 dark:text-white font-medium">
-                {rawMaterial.subCategoryName}
-              </p>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
-                Unit
-              </label>
-              <p className="text-sm text-slate-900 dark:text-white font-medium">
-                {rawMaterial.unitName || "-"}
-              </p>
-            </div>
-            {rawMaterial.hsnCode && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
-                  HSN Code
-                </label>
-                <p className="text-sm text-slate-900 dark:text-white font-medium">
-                  {rawMaterial.hsnCode}
-                </p>
-              </div>
-            )}
-            {typeof rawMaterial.lastAddedPrice === "number" && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
-                  Last Price
-                </label>
-                <p className="text-sm text-teal-600 dark:text-teal-400 font-semibold">
-                  ₹{rawMaterial.lastAddedPrice.toFixed(2)}
-                  {formatUnit(rawMaterial.unitName)
-                    ? ` / ${formatUnit(rawMaterial.unitName)}`
-                    : ""}
-                </p>
-                {rawMaterial.lastVendorName && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    from {rawMaterial.lastVendorName}
-                  </p>
-                )}
-              </div>
-            )}
-            {rawMaterial.lastPriceDate && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
-                  Last Purchase Date
-                </label>
-                <p className="text-sm text-slate-600 dark:text-slate-400">
-                  {formatDate(rawMaterial.lastPriceDate)}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-
         {/* Tabs */}
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200/50 dark:border-slate-700/50 overflow-hidden">
+          {/* Tab Navigation */}
           <div className="border-b border-slate-200 dark:border-slate-700">
-            <div className="flex">
+            <div className="flex overflow-x-auto">
               <button
-                onClick={() => setShowPriceLogsTab(false)}
-                className={`flex-1 px-6 py-4 text-sm font-medium transition-colors border-b-2 ${
-                  !showPriceLogsTab
+                onClick={() => setActiveTab("overview")}
+                className={`flex-shrink-0 px-6 py-4 text-sm font-medium transition-colors border-b-2 ${
+                  activeTab === "overview"
                     ? "border-teal-600 text-teal-600 dark:text-teal-400"
                     : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300"
                 }`}
               >
                 <Eye className="w-4 h-4 inline mr-2" />
-                Vendor Prices
+                Overview
               </button>
               <button
-                onClick={() => setShowPriceLogsTab(true)}
-                className={`flex-1 px-6 py-4 text-sm font-medium transition-colors border-b-2 ${
-                  showPriceLogsTab
+                onClick={() => setActiveTab("vendor")}
+                className={`flex-shrink-0 px-6 py-4 text-sm font-medium transition-colors border-b-2 ${
+                  activeTab === "vendor"
+                    ? "border-teal-600 text-teal-600 dark:text-teal-400"
+                    : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300"
+                }`}
+              >
+                Vendor ⭐
+              </button>
+              <button
+                onClick={() => setActiveTab("recipe")}
+                className={`flex-shrink-0 px-6 py-4 text-sm font-medium transition-colors border-b-2 ${
+                  activeTab === "recipe"
+                    ? "border-teal-600 text-teal-600 dark:text-teal-400"
+                    : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300"
+                }`}
+              >
+                <ChefHat className="w-4 h-4 inline mr-2" />
+                Recipe
+              </button>
+              <button
+                onClick={() => setActiveTab("price-history")}
+                className={`flex-shrink-0 px-6 py-4 text-sm font-medium transition-colors border-b-2 ${
+                  activeTab === "price-history"
                     ? "border-teal-600 text-teal-600 dark:text-teal-400"
                     : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300"
                 }`}
@@ -291,126 +532,256 @@ export default function RMDetail() {
             </div>
           </div>
 
-          {/* Vendor Prices Tab */}
-          {!showPriceLogsTab && (
-            <div className="p-6">
-              {vendorPrices.length === 0 ? (
-                <div className="text-center py-12 text-slate-500 dark:text-slate-400">
-                  <p>No vendor prices recorded yet</p>
+          {/* Tab Content */}
+          <div className="p-6">
+            {/* Overview Tab */}
+            {activeTab === "overview" && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                    Category
+                  </label>
+                  <p className="text-sm text-slate-900 dark:text-white font-medium">
+                    {rawMaterial.categoryName}
+                  </p>
                 </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px]">
-                    <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
-                      <tr>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Vendor
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Price
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Quantity
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Date
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                      {vendorPrices.map((vp) => (
-                        <tr
-                          key={vp._id}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
-                        >
-                          <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
-                            {vp.vendorName}
-                          </td>
-                          <td className="px-6 py-4 text-sm font-semibold text-teal-600 dark:text-teal-400">
-                            ₹{vp.price.toFixed(2)}
-                            {formatUnit(vp.unitName)
-                              ? ` / ${formatUnit(vp.unitName)}`
-                              : ""}
-                          </td>
-                          <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                            {vp.quantity}
-                          </td>
-                          <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                            {formatDate(vp.addedDate)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                    Sub Category
+                  </label>
+                  <p className="text-sm text-slate-900 dark:text-white font-medium">
+                    {rawMaterial.subCategoryName}
+                  </p>
                 </div>
-              )}
-            </div>
-          )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                    Unit
+                  </label>
+                  <p className="text-sm text-slate-900 dark:text-white font-medium">
+                    {rawMaterial.unitName || "-"}
+                  </p>
+                </div>
+                {rawMaterial.hsnCode && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                      HSN Code
+                    </label>
+                    <p className="text-sm text-slate-900 dark:text-white font-medium">
+                      {rawMaterial.hsnCode}
+                    </p>
+                  </div>
+                )}
+                {typeof rawMaterial.lastAddedPrice === "number" && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                      Last Price
+                    </label>
+                    <p className="text-sm text-teal-600 dark:text-teal-400 font-semibold">
+                      ₹{rawMaterial.lastAddedPrice.toFixed(2)}
+                      {formatUnit(rawMaterial.unitName)
+                        ? ` / ${formatUnit(rawMaterial.unitName)}`
+                        : ""}
+                    </p>
+                    {rawMaterial.lastVendorName && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        from {rawMaterial.lastVendorName}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {rawMaterial.lastPriceDate && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-2">
+                      Last Purchase Date
+                    </label>
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                      {formatDate(rawMaterial.lastPriceDate)}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
-          {/* Price History Tab */}
-          {showPriceLogsTab && (
-            <div className="p-6">
-              {priceLogs.length === 0 ? (
-                <div className="text-center py-12 text-slate-500 dark:text-slate-400">
-                  <p>No price history recorded yet</p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[800px]">
-                    <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
-                      <tr>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Vendor
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Old Price
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          New Price
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Change Date
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Changed By
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                      {priceLogs.map((log) => (
-                        <tr
-                          key={log._id}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
-                        >
-                          <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
-                            {log.vendorName}
-                          </td>
-                          <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                            ₹{log.oldPrice.toFixed(2)}
-                            {formatUnit(log.unitName)
-                              ? ` / ${formatUnit(log.unitName)}`
-                              : ""}
-                          </td>
-                          <td className="px-6 py-4 text-sm font-semibold text-green-600 dark:text-green-400">
-                            ₹{log.newPrice.toFixed(2)}
-                            {formatUnit(log.unitName)
-                              ? ` / ${formatUnit(log.unitName)}`
-                              : ""}
-                          </td>
-                          <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                            {formatDate(log.changeDate)}
-                          </td>
-                          <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                            {log.changedBy}
-                          </td>
+            {/* Vendor Tab */}
+            {activeTab === "vendor" && (
+              <div>
+                {vendors.length === 0 ? (
+                  <div className="text-center py-12 text-slate-500 dark:text-slate-400">
+                    <p>No vendors available for this raw material</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[700px]">
+                      <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Vendor Name
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Contact Number
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Last Purchase Price
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Last Purchase Date
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                        {vendors.map((vendor) => (
+                          <tr
+                            key={vendor._id}
+                            onClick={() => handleVendorClick(vendor)}
+                            className="hover:bg-teal-50 dark:hover:bg-slate-700/50 transition-colors cursor-pointer"
+                          >
+                            <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
+                              {vendor.name}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400 flex items-center gap-2">
+                              <Phone className="w-4 h-4" />
+                              {vendor.mobileNumber}
+                            </td>
+                            <td className="px-6 py-4 text-sm font-semibold text-teal-600 dark:text-teal-400">
+                              {vendor.lastPrice
+                                ? `₹${vendor.lastPrice.toFixed(2)}`
+                                : "-"}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                              {vendor.lastPurchaseDate
+                                ? formatDate(vendor.lastPurchaseDate)
+                                : "-"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Recipe Tab */}
+            {activeTab === "recipe" && (
+              <div>
+                {recipes.length === 0 ? (
+                  <div className="text-center py-12 text-slate-500 dark:text-slate-400">
+                    <p>This raw material is not used in any recipes yet</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[700px]">
+                      <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Recipe Code
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Recipe Name
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Proportion / Qty Used
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Updated At
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                        {recipes.map((recipe) => (
+                          <tr
+                            key={recipe._id}
+                            className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
+                          >
+                            <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
+                              {recipe.code}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-slate-900 dark:text-white font-medium">
+                              {recipe.name}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-teal-600 dark:text-teal-400 font-semibold">
+                              {recipe.rawMaterialQuantity}
+                              {recipe.rawMaterialUnit
+                                ? ` ${formatUnit(recipe.rawMaterialUnit)}`
+                                : ""}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                              {formatDate(recipe.updatedAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Price History Tab */}
+            {activeTab === "price-history" && (
+              <div>
+                {priceLogs.length === 0 ? (
+                  <div className="text-center py-12 text-slate-500 dark:text-slate-400">
+                    <p>No price history recorded yet</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[900px]">
+                      <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Vendor
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Old Price
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            New Price
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Change Date
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Changed By
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                        {priceLogs.map((log) => (
+                          <tr
+                            key={log._id}
+                            className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
+                          >
+                            <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
+                              {log.vendorName}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                              ₹{log.oldPrice.toFixed(2)}
+                              {formatUnit(log.unitName)
+                                ? ` / ${formatUnit(log.unitName)}`
+                                : ""}
+                            </td>
+                            <td className="px-6 py-4 text-sm font-semibold text-green-600 dark:text-green-400">
+                              ₹{log.newPrice.toFixed(2)}
+                              {formatUnit(log.unitName)
+                                ? ` / ${formatUnit(log.unitName)}`
+                                : ""}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                              {formatDate(log.changeDate)}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                              {log.changedBy}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </Layout>
