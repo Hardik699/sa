@@ -4,9 +4,15 @@ interface LayoutProps {
   children: React.ReactNode;
   title?: string;
   hideHeader?: boolean;
+  headerActions?: React.ReactNode;
 }
 
-export function Layout({ children, title, hideHeader }: LayoutProps) {
+export function Layout({
+  children,
+  title,
+  hideHeader,
+  headerActions,
+}: LayoutProps) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
       {/* Sidebar */}
@@ -14,13 +20,16 @@ export function Layout({ children, title, hideHeader }: LayoutProps) {
 
       {/* Header (optional) */}
       {!hideHeader && (
-        <header className="fixed top-0 left-0 right-0 z-40 bg-transparent header-backdrop">
+        <header className="fixed top-0 left-0 right-0 z-40 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm">
           <div className="relative">
-            <div className="h-16 sm:h-20 ml-0 md:ml-64 px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="h-16 sm:h-20 ml-0 md:ml-64 px-4 sm:px-6 flex items-center justify-between gap-4">
               {title && (
-                <h3 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-teal-600 to-cyan-600 bg-clip-text text-transparent truncate">
+                <h3 className="text-lg sm:text-xl font-bold text-teal-600 dark:text-teal-400 truncate">
                   {title}
                 </h3>
+              )}
+              {headerActions && (
+                <div className="flex items-center gap-2">{headerActions}</div>
               )}
             </div>
           </div>
