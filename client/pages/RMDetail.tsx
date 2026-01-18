@@ -285,6 +285,85 @@ export default function RMDetail() {
     );
   };
 
+  const handleEditClick = () => {
+    if (rawMaterial) {
+      setEditFormData({
+        name: rawMaterial.name,
+        categoryId: rawMaterial.categoryId,
+        subCategoryId: rawMaterial.subCategoryId,
+        unitId: rawMaterial.unitId || "",
+        hsnCode: rawMaterial.hsnCode || "",
+      });
+      setShowEditForm(true);
+    }
+  };
+
+  const handleUpdateRawMaterial = async () => {
+    if (!id || !rawMaterial) return;
+
+    if (!editFormData.name.trim()) {
+      setMessage("Name is required");
+      setMessageType("error");
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/raw-materials/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editFormData),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setMessage("Raw material updated successfully");
+        setMessageType("success");
+        setShowEditForm(false);
+        setTimeout(() => {
+          fetchAllData();
+        }, 500);
+      } else {
+        setMessage(data.message || "Update failed");
+        setMessageType("error");
+      }
+    } catch (error) {
+      console.error("Error updating raw material:", error);
+      setMessage("Error updating raw material");
+      setMessageType("error");
+    }
+  };
+
+  const handleDeleteRawMaterial = async () => {
+    if (!id || !rawMaterial) return;
+
+    const confirmed = window.confirm(
+      `Delete "${rawMaterial.name}"? This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(`/api/raw-materials/${id}`, {
+        method: "DELETE",
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setMessage("Raw material deleted successfully");
+        setMessageType("success");
+        setTimeout(() => {
+          navigate("/raw-materials");
+        }, 500);
+      } else {
+        setMessage(data.message || "Delete failed");
+        setMessageType("error");
+      }
+    } catch (error) {
+      console.error("Error deleting raw material:", error);
+      setMessage("Error deleting raw material");
+      setMessageType("error");
+    }
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-IN", {
       year: "numeric",
